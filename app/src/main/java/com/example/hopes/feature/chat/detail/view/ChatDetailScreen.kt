@@ -362,8 +362,6 @@ private val previewAnswer =
     <button class="primary">질문하기</button>
     ```
     > 막히면 선배에게 바로 물어보는 게 제일 빨라요.
-
-    [학교 전공 소개 페이지 보기](https://example.com)
     """.trimIndent()
 
 @Preview(showBackground = true, name = "08 채팅 상세")

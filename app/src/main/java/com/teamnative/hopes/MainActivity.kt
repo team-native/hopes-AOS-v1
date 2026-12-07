@@ -7,10 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hopes.feature.auth.presentation.SessionViewModel
 import com.example.hopes.navigation.HopesNavHost
 import com.example.hopes.ui.theme.HopesTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -24,10 +24,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            var isDarkThemeEnabled by rememberSaveable {
-                // Figma 기준 기본 상태는 라이트 테마다.
-                mutableStateOf(false)
-            }
+            val sessionViewModel: SessionViewModel = hiltViewModel()
+            val isDarkThemeEnabled by sessionViewModel.isDarkThemeEnabled.collectAsStateWithLifecycle()
 
             SideEffect {
                 WindowCompat
@@ -44,7 +42,8 @@ class MainActivity : ComponentActivity() {
                 // 로컬 화면 전환만 제공하는 UI 데모의 진입점이다.
                 HopesNavHost(
                     isDarkThemeEnabled = isDarkThemeEnabled,
-                    onDarkThemeChange = { isDarkThemeEnabled = it },
+                    onDarkThemeChange = sessionViewModel::applyTheme,
+                    sessionViewModel = sessionViewModel,
                 )
             }
         }

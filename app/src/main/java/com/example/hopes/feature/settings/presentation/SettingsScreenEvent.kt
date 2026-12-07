@@ -13,4 +13,10 @@ sealed interface SettingsScreenEvent {
     data object LogoutClicked : SettingsScreenEvent
 
     data object DeleteAccountClicked : SettingsScreenEvent
+
+    data object DeleteAllChatsClicked : SettingsScreenEvent
+
+    data object DeleteAllChatsDismissed : SettingsScreenEvent
+
+    data object DeleteAllChatsConfirmed : SettingsScreenEvent
 }

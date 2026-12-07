@@ -12,6 +12,8 @@ interface SettingsRepository {
 
     suspend fun updateTheme(theme: String): AppResult<String>
 
+    suspend fun deleteAllChats(): AppResult<Unit>
+
     suspend fun getProfile(): AppResult<UserProfile>
 
     suspend fun updateProfile(request: ProfileUpdateRequest): AppResult<UserProfile>

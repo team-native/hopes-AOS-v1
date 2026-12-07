@@ -12,6 +12,7 @@ import com.example.hopes.domain.usecase.GetChatUseCase
 import com.example.hopes.domain.usecase.SendChatMessageUseCase
 import com.example.hopes.domain.usecase.UploadChatAttachmentUseCase
 import com.example.hopes.domain.usecase.DeleteChatAttachmentUseCase
+import com.example.hopes.domain.usecase.GetChatAttachmentContentUseCase
 import com.example.hopes.domain.model.CampusLocationCheckRequest
 import com.example.hopes.domain.usecase.CheckCampusLocationUseCase
 import com.example.hopes.navigation.NEW_CHAT_ID
@@ -19,7 +20,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.util.UUID
@@ -34,6 +40,7 @@ class ChatDetailViewModel
         private val sendChatMessageUseCase: SendChatMessageUseCase,
         private val uploadChatAttachmentUseCase: UploadChatAttachmentUseCase,
         private val deleteChatAttachmentUseCase: DeleteChatAttachmentUseCase,
+        private val getChatAttachmentContentUseCase: GetChatAttachmentContentUseCase,
         private val checkCampusLocation: CheckCampusLocationUseCase,
         private val networkMonitor: NetworkMonitor,
     ) : ViewModel() {
@@ -45,6 +52,9 @@ class ChatDetailViewModel
 
         private val _uiState = MutableStateFlow(ChatDetailUiState())
         val uiState: StateFlow<ChatDetailUiState> = _uiState.asStateFlow()
+
+        private var nextAttachmentOpenRequestId = 0L
+        private val attachmentOpenLifecycleMutex = Mutex()
 
         private var loadChatJob: Job? = null
         private var sendJob: Job? = null
@@ -158,6 +168,10 @@ class ChatDetailViewModel
                     _uiState.value.draftAttachments.firstOrNull { it.uri == event.uri }?.let(::uploadAttachment)
                 }
 
+                is ChatDetailScreenEvent.AttachmentOpenClicked -> {
+                    openAttachment(event.attachmentId, event.fileName, event.mimeType)
+                }
+
                 ChatDetailScreenEvent.AttachmentDeletionRetryClicked -> retryFailedAttachmentDeletions()
 
                 ChatDetailScreenEvent.LocationAllowClicked,
@@ -195,6 +209,32 @@ class ChatDetailViewModel
 
         fun locationCheckFailed() {
             _uiState.update { it.copy(location = ChatLocationUiState.Failed) }
+        }
+
+        private fun openAttachment(
+            attachmentId: Long,
+            fileName: String,
+            mimeType: String,
+        ) {
+            if (attachmentId <= 0L) return
+            val request = AttachmentOpenRequest(++nextAttachmentOpenRequestId, attachmentId, fileName, mimeType)
+            _uiState.update { it.enqueueAttachmentOpen(request) }
+        }
+
+        suspend fun awaitNextAttachmentOpenRequest(): AttachmentOpenRequest =
+            uiState.map { it.attachmentOpenQueue.firstOrNull() }.filterNotNull().first()
+
+        suspend fun downloadAttachmentToFile(attachmentId: Long, destination: java.io.File): AppResult<Unit> =
+            getChatAttachmentContentUseCase(attachmentId, destination)
+
+        suspend fun processAttachmentOpenRequest(requestId: Long, process: suspend () -> Unit) {
+            attachmentOpenLifecycleMutex.withLock {
+                if (_uiState.value.attachmentOpenQueue.firstOrNull()?.requestId == requestId) process()
+            }
+        }
+
+        fun acknowledgeAttachmentOpen(requestId: Long) {
+            _uiState.update { it.acknowledgeAttachmentOpen(requestId) }
         }
 
         fun submitLocationCheck(latitude: Double, longitude: Double, accuracyMeters: Double, measuredAt: String) {

@@ -6,6 +6,15 @@ import java.io.OutputStream
 
 internal const val MAX_UPLOAD_SIZE_BYTES = 20L * 1024L * 1024L
 
+internal fun copyAttachmentContent(input: InputStream, output: OutputStream): Long =
+    input.use { source ->
+        output.use { destination ->
+            val total = copyWithSizeLimit(source, destination)
+            if (total == 0L) throw IOException("빈 첨부 파일은 열 수 없습니다.")
+            total
+        }
+    }
+
 internal val GPS_EXIF_TAGS = listOf(
     "GPSVersionID",
     "GPSLatitudeRef", "GPSLatitude", "GPSLongitudeRef", "GPSLongitude",

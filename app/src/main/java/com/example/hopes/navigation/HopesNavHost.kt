@@ -162,6 +162,7 @@ private fun HopesMainNavDisplay(
     var isProfileSavedToastVisible by rememberSaveable { mutableStateOf(false) }
     // 커뮤니티 목록에서 글을 등록하고 돌아온 직후 "게시글을 등록했어요" 토스트를 띄우기 위한 신호다.
     var isPostCreatedToastVisible by rememberSaveable { mutableStateOf(false) }
+    var historyRefreshToken by rememberSaveable { mutableStateOf(0L) }
 
     NavDisplay(
         entries =
@@ -243,6 +244,7 @@ private fun HopesMainNavDisplay(
                     }
                     entry<HopesDestination.History> {
                         HistoryRoute(
+                            refreshToken = historyRefreshToken,
                             onNavigate = navigator::navigateToTab,
                             onNavigateToChatDetail = { chatId ->
                                 navigator.push(HopesDestination.ChatDetail(chatId = chatId))
@@ -273,6 +275,10 @@ private fun HopesMainNavDisplay(
                             onNavigateToAccountDeletion = { navigator.push(HopesDestination.AccountDeletion) },
                             // 로그아웃도 sessionState 변화 + key(sessionState)가 이미 처리하므로 별도 백스택 조작이 필요 없다.
                             onLogout = {},
+                            onChatsDeleted = {
+                                historyRefreshToken += 1L
+                                navigator.resetAfterAllChatsDeleted()
+                            },
                         )
                     }
                     entry<HopesDestination.AccountDeletion> {

@@ -32,6 +32,7 @@ import com.example.hopes.domain.repository.SettingsRepository
 import com.example.hopes.domain.result.AppResult
 import com.example.hopes.domain.model.UploadedAttachment
 import javax.inject.Inject
+import java.io.File
 
 /** 인증 만료 응답을 앱 전체 세션 종료로 연결한다. */
 private suspend fun <T> AppResult<T>.expireSessionOnUnauthorized(sessionManager: SessionManager): AppResult<T> {
@@ -209,6 +210,12 @@ class SettingsRepositoryImpl
                     responseDto.theme
                 }.expireSessionOnUnauthorized(sessionManager)
 
+        override suspend fun deleteAllChats(): AppResult<Unit> =
+            settingsRemoteDataSource
+                .updateSettings(SettingUpdateRequestDto(deleteAllChats = true))
+                .toAppResult { Unit }
+                .expireSessionOnUnauthorized(sessionManager)
+
         override suspend fun getProfile(): AppResult<UserProfile> =
             settingsRemoteDataSource
                 .getProfile()
@@ -255,6 +262,12 @@ class AttachmentRepositoryImpl
         private val attachmentRemoteDataSource: AttachmentRemoteDataSource,
         private val sessionManager: SessionManager,
     ) : AttachmentRepository {
+        override suspend fun getContent(attachmentId: Long, destination: File): AppResult<Unit> =
+            attachmentRemoteDataSource
+                .getContent(attachmentId, destination)
+                .toAppResult { Unit }
+                .expireSessionOnUnauthorized(sessionManager)
+
         override suspend fun delete(attachmentId: Long): AppResult<Unit> =
             attachmentRemoteDataSource.delete(attachmentId).toAppResult { Unit }.expireSessionOnUnauthorized(sessionManager)
 

@@ -8,8 +8,10 @@ import com.example.hopes.core.network.NetworkResult
 import com.example.hopes.data.api.AttachmentApiService
 import com.example.hopes.data.api.AttachmentResponseDto
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
@@ -20,8 +22,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Singleton
 
 interface AttachmentRemoteDataSource {
+    suspend fun getContent(attachmentId: Long, destination: File): NetworkResult<Unit>
+
     suspend fun upload(
         uri: String,
         fileName: String,
@@ -33,13 +38,49 @@ interface AttachmentRemoteDataSource {
     suspend fun delete(attachmentId: Long): NetworkResult<Unit>
 }
 
+@Singleton
+class AttachmentContentLimiter @Inject constructor() {
+    private val mutex = Mutex()
+
+    suspend fun <T> withPermit(block: suspend () -> T): T = mutex.withLock { block() }
+}
+
 class AttachmentRemoteDataSourceImpl
     @Inject
     constructor(
         private val apiExecutor: ApiExecutor,
         private val attachmentApiService: AttachmentApiService,
+        private val attachmentContentLimiter: AttachmentContentLimiter,
         @ApplicationContext private val context: Context,
     ) : AttachmentRemoteDataSource {
+        override suspend fun getContent(attachmentId: Long, destination: File): NetworkResult<Unit> =
+            attachmentContentLimiter.withPermit {
+                withContext(Dispatchers.IO) {
+                    when (val response = apiExecutor.execute { attachmentApiService.getAttachmentContent(attachmentId) }) {
+                        is NetworkResult.Success -> {
+                            try {
+                                response.value.use { body ->
+                                    FileOutputStream(destination, false).use { output ->
+                                        copyAttachmentContent(body.byteStream(), output)
+                                    }
+                                }
+                                NetworkResult.Success(Unit)
+                            } catch (exception: CancellationException) {
+                                destination.delete()
+                                throw exception
+                            } catch (exception: IOException) {
+                                destination.delete()
+                                NetworkResult.NetworkError(exception)
+                            }
+                        }
+
+                        is NetworkResult.HttpError -> response.also { destination.delete() }
+                        is NetworkResult.NetworkError -> response.also { destination.delete() }
+                        is NetworkResult.SerializationError -> response.also { destination.delete() }
+                    }
+                }
+            }
+
         override suspend fun delete(attachmentId: Long): NetworkResult<Unit> =
             apiExecutor.executeNoContent { attachmentApiService.deleteAttachment(attachmentId) }
 

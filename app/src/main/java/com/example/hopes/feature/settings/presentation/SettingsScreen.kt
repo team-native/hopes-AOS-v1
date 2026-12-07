@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.hopes.core.designsystem.AppSpacing
 import com.example.hopes.core.designsystem.component.HopesSubScreenFrame
+import com.example.hopes.core.designsystem.component.HopesErrorBanner
 import com.example.hopes.feature.settings.presentation.component.SettingsCard
 import com.example.hopes.feature.settings.presentation.component.SettingsDivider
 import com.example.hopes.feature.settings.presentation.component.SettingsNavigationRow
@@ -31,6 +33,9 @@ import com.teamnative.hopes.R
 @Composable
 fun SettingsScreen(
     isDarkModeEnabled: Boolean,
+    isThemeUpdating: Boolean = false,
+    hasSettingsError: Boolean = false,
+    isDeletingAllChats: Boolean = false,
     isDeleteAccountEnabled: Boolean,
     appVersion: String,
     onEvent: (SettingsScreenEvent) -> Unit,
@@ -41,12 +46,19 @@ fun SettingsScreen(
         subtitle = stringResource(R.string.settings_subtitle),
         onBackClick = onBackClick,
     ) {
+        if (hasSettingsError) {
+            HopesErrorBanner(message = stringResource(R.string.settings_change_failed))
+
+            Spacer(modifier = Modifier.height(AppSpacing.Item))
+        }
+
         SettingsCard {
             SettingsToggleRow(
                 icon = painterResource(R.drawable.ic_settings_dark_mode),
                 title = stringResource(R.string.dark_mode),
                 description = stringResource(R.string.dark_mode_description),
                 isChecked = isDarkModeEnabled,
+                enabled = !isThemeUpdating,
                 onCheckedChange = { onEvent(SettingsScreenEvent.DarkModeChanged(it)) },
             )
 
@@ -79,6 +91,18 @@ fun SettingsScreen(
             verticalPadding = LOGOUT_CARD_PADDING_VERTICAL,
         ) {
             SettingsNavigationRow(
+                icon = rememberVectorPainter(Icons.Outlined.DeleteSweep),
+                title = stringResource(R.string.settings_delete_all_chats),
+                description = if (isDeletingAllChats) stringResource(R.string.settings_delete_all_chats_pending) else null,
+                contentColor = MaterialTheme.colorScheme.error,
+                onClick = {
+                    if (!isDeletingAllChats) onEvent(SettingsScreenEvent.DeleteAllChatsClicked)
+                },
+            )
+
+            SettingsDivider()
+
+            SettingsNavigationRow(
                 icon = painterResource(R.drawable.ic_logout),
                 title = stringResource(R.string.logout),
                 contentColor = MaterialTheme.colorScheme.error,
@@ -107,6 +131,9 @@ private fun SettingsScreenPreview() {
     HopesTheme {
         SettingsScreen(
             isDarkModeEnabled = false,
+            isThemeUpdating = false,
+            hasSettingsError = false,
+            isDeletingAllChats = false,
             isDeleteAccountEnabled = true,
             appVersion = "1.5",
             onEvent = {},

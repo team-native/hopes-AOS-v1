@@ -14,6 +14,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Multipart
 import retrofit2.http.Part
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -89,6 +90,9 @@ interface AttachmentApiService {
         @Query("clientRequestId") clientRequestId: String?,
         @Part file: MultipartBody.Part,
     ): Response<AttachmentResponseDto>
+
+    @GET("api/attachments/{attachmentId}/content")
+    suspend fun getAttachmentContent(@Path("attachmentId") attachmentId: Long): Response<ResponseBody>
 
     @DELETE("api/attachments/{attachmentId}")
     suspend fun deleteAttachment(@Path("attachmentId") attachmentId: Long): Response<Unit>

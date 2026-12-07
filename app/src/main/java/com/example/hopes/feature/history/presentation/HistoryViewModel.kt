@@ -30,6 +30,11 @@ class HistoryViewModel
             loadFirstPage()
         }
 
+        fun refreshAfterExternalChatDeletion() {
+            updateState { copy(searchQuery = "") }
+            loadFirstPage()
+        }
+
         /** 검색어 변경 또는 재시도 시 첫 채팅 목록 페이지를 서버에서 갱신한다. */
         fun onEvent(event: HistoryScreenEvent) {
             when (event) {

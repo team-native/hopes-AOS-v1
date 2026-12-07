@@ -1,6 +1,6 @@
 # 사용자 UI · 서버 API 연결 현황 (#256)
 
-검토 기준: Swagger OAS 3.1 `https://hopes-v1.https.gsmsv.site/v3/api-docs` (2026-11-24 확인). Figma 링크는 제공받았으나 연결된 계정에서 읽기 권한만 확인되어 화면 상세는 조회하지 못했습니다. 현재 UI와 Swagger 계약으로 구현했습니다. 알림 UI 전체 제거와 HTTPS 서버 URL 사용은 사용자 승인 범위입니다.
+검토 기준: Swagger OAS 3.1 `https://hopes-v1.https.gsmsv.site/v3/api-docs` (2026-12-07 확인). Figma 링크는 제공받았으나 현재 연결 도구에서 화면 상세 조회 가능 여부를 확인하지 못했습니다. 확인 가능한 현재 UI와 Swagger 계약에 맞춰 구현했습니다. 알림 UI 전체 제거와 HTTPS 서버 URL 사용은 사용자 승인 범위입니다.
 
 ## 연결 및 수정
 
@@ -14,6 +14,9 @@
 - 추천 동의 상태는 `ChatAssistRepository`·UseCase를 거쳐 GET으로 읽습니다. 아직 동의하지 않은 경우 UI에서 명시적으로 동의 버튼을 누른 때만 GET 응답의 `policyVersion`을 사용해 동의 PUT을 보냅니다. 동의된 화면에는 철회 동작을 제공하며, 철회 PUT 성공 시 추천 질문을 지웁니다. 이 API는 동의 상태와 정책 버전을 제공하지만 정책 본문/열람 URL은 제공하지 않습니다.
 - 채팅 상세의 위치 확인 CTA는 사용자가 누른 뒤에만 coarse 위치 권한을 요청합니다. 요청은 `CampusLocationRemoteDataSource` → `CampusLocationRepository` → `CheckCampusLocationUseCase`를 거쳐 `POST /api/campus/location-check`로 전송합니다. OAS의 latitude, longitude, horizontalAccuracyMeters, measuredAt, clientRequestId 필드를 유지합니다. 결과의 서버 status/message/accuracy를 그대로 표시하고 임의 정확도 threshold나 상태 의미를 적용하지 않습니다. OAS status는 자유 문자열이며 정확도 기준은 계약에 없습니다. 응답 building ID는 이름으로 추정하지 않습니다. 위치 권한은 Android `ACCESS_COARSE_LOCATION` 하나만 선언했습니다.
 - 설정의 개인정보 처리방침 진입은 기존 Notion 링크 대신 공개 `GET /api/privacy/policy` (`text/html`)로 연결했습니다. UI는 HTTPS base URL에서 경로를 조합해 기본 브라우저로 엽니다.
+- 로그인 세션 복원 이후에만 `GetSettingsUseCase`로 서버 테마를 읽고, 유효한 `DARK`/`LIGHT` 응답을 앱 시작 테마에 반영합니다. 비로그인 상태에서는 GET을 보내지 않으며 요청 실패·알 수 없는 테마 응답은 현재 테마를 덮지 않습니다. 설정의 다크 모드 변경은 `UpdateThemeUseCase`를 통해 `PATCH /api/general`에 저장한 뒤에만 앱 테마를 변경합니다. 요청 중 토글은 비활성화되고 실패하면 현재 테마를 유지하며 오류 상태를 표시합니다.
+- 설정의 전체 대화 삭제는 확인 다이얼로그 후 `PATCH /api/setting`에 `deleteAllChats=true`만 보내며, 개인 프롬프트 업데이트 요청과 분리했습니다. 성공 시 대화 목록을 다시 불러오고 실패하면 현재 목록을 유지하며 오류를 표시합니다.
+- 대화 메시지의 서버 첨부 tile/PDF chip은 인증된 `GET /api/attachments/{attachmentId}/content`로 콘텐츠를 받아 Android 기본 뷰어 선택 화면을 엽니다. singleton limiter로 content 다운로드를 한 번에 하나씩만 처리하고, `FileProvider` `content://` URI만 공유합니다. PDF와 허용 이미지 MIME만 열며 경로·제어 문자를 제거한 이름을 표시합니다. 첨부 다운로드 크기는 업로드와 같은 20 MiB 상한이며, 임시 외부 뷰어 파일은 앱 복귀와 앱 시작 시 지우고 남은 파일은 24시간 후 정리합니다.
 - 디버그 HTTP 진단은 BASIC 수준으로 제한하고 URL query 문자열을 가립니다. request/response body와 인증 header는 기록하지 않습니다. release는 기존 `ENABLE_LOG=false` 설정으로 로깅하지 않습니다.
 - 첫 진입 가입 버튼을 `학교 이메일로 가입하기`로 명확히 했습니다.
 - 설정의 알림 토글, 홈 알림 진입·배지, 마이페이지 진입, 알림 목록·상세 화면/내비게이션/샘플/문자열/아이콘을 삭제했습니다.
@@ -27,11 +30,11 @@
 | 커뮤니티 작성자·게시판 표시 | OAS `authorLabel`을 기존 UI의 기수 표시로 변환하는 정보는 계약에 없습니다. 현재 숫자가 포함된 경우에만 숫자를 사용하고, 표시 이름/기수 의미가 다른 서버 응답이면 UI 모델 보완이 필요합니다. API 게시판 응답을 기수 게시판과 매칭할 때 `cohort` 값을 사용합니다. |
 | 추천 카테고리·preferences PATCH body | OAS departments/specialties 응답은 map-of-array이고 Chat UI에는 기존 enum 선택지만 있습니다. 활성 카테고리 중 기존 UI와 이름 매칭되는 항목만 노출합니다. preferences PATCH request schema는 OAS에서 `{}`(JsonNode)로만 정의되어 있어 `departmentId`, `specialtyId`, `specialtyIds`를 보내는 것은 응답 DTO에 맞춘 추론입니다. 실제 서버 계약 확인이 필요합니다. |
 | 추천 동의 | 동의는 선택 시에만 켜고 철회 API도 제공합니다. consent GET 실패 또는 policyVersion 누락이면 동의 조작을 숨깁니다. `/api/privacy/recommendation-consent`는 동의 상태·정책 버전만 반환하며 정책 본문/열람 URL은 포함하지 않습니다. 일반 개인정보 처리방침은 별도 `/api/privacy/policy` HTML API로 설정 화면에서 열 수 있습니다. 추천 동의 정책 원문으로 직접 이동하는 경로는 확인되지 않았습니다. |
-| 첨부 metadata/content GET | OAS에 `GET /api/attachments/{attachmentId}`(metadata)와 `/content`(binary)가 있습니다. 현재 `ChatResponseDto.messages.attachments`가 `AttachmentDto` metadata를 이미 포함하며, `ChatMessageAttachments`는 이미지 tile/PDF chip만 렌더하고 다운로드·미리보기 클릭 동작을 제공하지 않습니다. 따라서 GET operations는 대응 사용자 동작이 없어 연결하지 않았습니다. 별도 파일 열기/미리보기 UI가 추가되면 content endpoint 연결이 필요합니다. |
+| 첨부 metadata GET | OAS에 `GET /api/attachments/{attachmentId}`(metadata)가 있으나 메시지 응답에 metadata가 이미 포함되어 별도 호출은 하지 않습니다. content GET은 채팅 첨부 tile/PDF chip의 탭 동작으로 연결되어 기본 Android 뷰어에서 엽니다. 앱 내 미리보기는 제공하지 않습니다. |
 | 위치 확인 권한/API | OAS `POST /api/campus/location-check` 요청/응답 DTO를 연결했습니다. coarse 위치만 요청하고 권한 거부, 비활성 provider, 측정 실패, API 실패는 실패/재시도 상태로 표시합니다. 응답 status/message/accuracy를 그대로 화면에 내보냅니다. OAS는 status enum과 accuracy threshold를 정의하지 않으므로 low-accuracy 분류를 추측하지 않습니다. `matchedBuilding`은 numeric ID로 보존하되 지도 건물명으로 변환하지 않습니다. `MessageResponse.location`은 `JsonNode`이므로 메시지 생성으로 위치 요청을 유추하지 않습니다. |
 | 위치 확인 권한/API | OAS `POST /api/campus/location-check` 요청/응답 DTO를 연결했습니다. coarse 위치만 요청하고 권한 거부, 비활성 provider, 측정 실패, API 실패는 실패/재시도 상태로 표시합니다. 응답 status/message/accuracy를 그대로 화면에 내보냅니다. OAS는 status enum과 accuracy threshold를 정의하지 않으므로 low-accuracy 분류를 추측하지 않습니다. `matchedBuilding`은 numeric ID로 보존하되 지도 건물명으로 변환하지 않습니다. `MessageResponse.location`은 `JsonNode`이므로 메시지 생성으로 위치 요청을 유추하지 않습니다. 사용자는 2026-11-24에 “현재처럼 캠퍼스 위치 결과 API만 사용(추천)”을 선택했습니다. 대안 `POST /api/chats/{id}/location-check`는 응답 스키마가 `{}`로 정의되어 있어 이 CTA에서 선택하지 않았으며, 현재 캠퍼스 위치 결과 API를 유지합니다. |
 | 개인정보 처리방침 | OAS `GET /api/privacy/policy`는 인증 없이 `text/html`을 반환하며 기존 설정 화면의 외부 링크 UI가 있어 공개 서버 정책 URL로 연결했습니다. 약관 문서는 별도 OAS operation/URL이 없어 가입 화면에서 열 수 있는 경로는 확인되지 않았습니다. |
-| 캠퍼스 지도·시설·층별 도면·내비게이션 | OAS 응답 스키마가 `{}`로 정의되어 있어 payload 모델을 추측하지 않았습니다. 실제 서버 응답 계약 확인 전 미연결입니다. |
+| 캠퍼스 지도·시설·층별 도면·내비게이션, 문의 내역 목록 | OAS 응답 스키마가 `{}`로 정의되어 있어 payload 모델을 추측하지 않았습니다. 사용자는 2026-12-07에 “확인 가능한 API부터 연결”을 선택했습니다. 실제 서버 응답 계약 확인 전 미연결입니다. |
 | 이메일 인증 토큰 교환 | 현재 앱 토큰 저장·요청 인증 구조와 Swagger 응답 계약을 대조한 추가 확인이 남아 있습니다. |
 
 ## 출시 안전 체크

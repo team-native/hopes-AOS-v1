@@ -114,4 +114,16 @@ internal class HopesMainNavigator(
         chatBackStack.add(HopesDestination.Chat(isNewChatRequested = true))
         state.topLevelRoute = HopesDestination.Chat()
     }
+
+    /** 전체 대화 삭제 뒤 채팅/기록 탭에 남은 오래된 상세 엔트리를 제거한다. */
+    fun resetAfterAllChatsDeleted() {
+        resetMainBackStack(state.backStacks.getValue(HopesDestination.Chat()), HopesDestination.Chat())
+        resetMainBackStack(state.backStacks.getValue(HopesDestination.History), HopesDestination.History)
+        state.topLevelRoute = HopesDestination.History
+    }
+}
+
+internal fun resetMainBackStack(backStack: MutableList<NavKey>, rootDestination: NavKey) {
+    backStack.clear()
+    backStack.add(rootDestination)
 }

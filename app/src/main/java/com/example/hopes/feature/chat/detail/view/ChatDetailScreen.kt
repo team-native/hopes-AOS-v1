@@ -191,6 +191,17 @@ fun ChatDetailScreen(
                             if (message.attachments.isNotEmpty()) {
                                 ChatMessageAttachments(
                                     attachments = message.attachments,
+                                    onOpenAttachment = { attachment ->
+                                        attachment.serverId?.let { attachmentId ->
+                                            onEvent(
+                                                ChatDetailScreenEvent.AttachmentOpenClicked(
+                                                    attachmentId = attachmentId,
+                                                    fileName = attachment.name,
+                                                    mimeType = attachment.mimeType,
+                                                ),
+                                            )
+                                        }
+                                    },
                                     modifier = Modifier.align(Alignment.End),
                                 )
                             }

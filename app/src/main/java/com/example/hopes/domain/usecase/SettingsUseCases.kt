@@ -21,6 +21,15 @@ class UpdateThemeUseCase
         suspend operator fun invoke(theme: String): AppResult<String> = settingsRepository.updateTheme(theme)
     }
 
+class DeleteAllChatsUseCase
+    @Inject
+    constructor(
+        private val settingsRepository: SettingsRepository,
+    ) {
+        /** 사용자가 확인한 뒤 모든 채팅 기록 삭제를 요청한다. */
+        suspend operator fun invoke(): AppResult<Unit> = settingsRepository.deleteAllChats()
+    }
+
 class LogoutUseCase
     @Inject
     constructor(

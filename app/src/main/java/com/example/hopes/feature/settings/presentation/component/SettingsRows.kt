@@ -83,6 +83,7 @@ fun SettingsToggleRow(
     title: String,
     description: String,
     isChecked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     SettingsRowLayout(
@@ -92,6 +93,7 @@ fun SettingsToggleRow(
         modifier =
             Modifier.toggleable(
                 value = isChecked,
+                enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             ),

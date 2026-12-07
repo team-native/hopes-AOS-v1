@@ -13,9 +13,11 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,9 +30,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.hopes.feature.chat.detail.viewmodel.ChatAttachmentUiModel
 import com.example.hopes.feature.chat.detail.viewmodel.ChatDetailScreenEvent
 import com.example.hopes.feature.chat.detail.viewmodel.ChatDetailViewModel
+import com.example.hopes.domain.result.AppResult
 import com.example.hopes.feature.chat.view.label
 import com.example.hopes.feature.chat.viewmodel.ChatDepartment
 import com.example.hopes.feature.chat.viewmodel.ChatMajor
@@ -67,11 +73,13 @@ fun ChatDetailRoute(
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         if (isGranted) fetchAndSubmitLocation(context, coroutineScope, viewModel)
         else viewModel.locationCheckFailed()
     }
     var toastMessageResId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val attachmentViewerSession = remember { ExternalAttachmentViewerSession() }
     val subtitle =
         if (uiState.location != null) {
             stringResource(R.string.chat_location_subtitle)
@@ -82,6 +90,52 @@ fun ChatDetailRoute(
         }
     val shareTitle = stringResource(R.string.chat_share_answer)
     var isAttachmentSheetVisible by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val attachmentCleanupObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) attachmentViewerSession.onResume()
+        }
+        lifecycleOwner.lifecycle.addObserver(attachmentCleanupObserver)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(attachmentCleanupObserver)
+            attachmentViewerSession.dispose()
+        }
+    }
+
+    LaunchedEffect(viewModel, context) {
+        while (true) {
+            val request = viewModel.awaitNextAttachmentOpenRequest()
+            viewModel.processAttachmentOpenRequest(request.requestId) {
+                val openableMimeType = normalizedAttachmentMimeType(request.mimeType)
+                if (openableMimeType == null) {
+                    toastMessageResId = R.string.chat_attach_open_unsupported
+                    viewModel.acknowledgeAttachmentOpen(request.requestId)
+                } else {
+                    processAttachmentOpenRequest(
+                        createCachedFile = { context.applicationContext.createAttachmentCacheFile(openableMimeType) },
+                        downloadToFile = { file ->
+                            viewModel.downloadAttachmentToFile(request.attachmentId, file) is AppResult.Success
+                        },
+                        launchExternalViewer = { file ->
+                            attachmentViewerSession.launchAndAwaitReturn(file) {
+                                context.startActivity(
+                                    context.createAttachmentViewIntent(
+                                        attachmentFile = file,
+                                        mimeType = openableMimeType,
+                                        fileName = request.fileName,
+                                    ),
+                                )
+                            }
+                        },
+                        acknowledge = { viewModel.acknowledgeAttachmentOpen(request.requestId) },
+                        onDownloadFailure = { toastMessageResId = R.string.chat_attach_download_failed },
+                        onOpenFailure = { toastMessageResId = R.string.chat_attach_open_failed },
+                    )
+                }
+            }
+        }
+    }
 
     fun copyToClipboard(
         text: String,
@@ -99,6 +153,12 @@ fun ChatDetailRoute(
         onEvent = { event ->
             if (event == ChatDetailScreenEvent.BackClicked) {
                 onBackClick()
+            } else if (event is ChatDetailScreenEvent.AttachmentOpenClicked) {
+                if (normalizedAttachmentMimeType(event.mimeType) == null) {
+                    toastMessageResId = R.string.chat_attach_open_unsupported
+                } else {
+                    viewModel.onEvent(event)
+                }
             } else if (event == ChatDetailScreenEvent.LocationAllowClicked || event == ChatDetailScreenEvent.LocationRetryClicked) {
                 val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 if (hasPermission) fetchAndSubmitLocation(context, coroutineScope, viewModel)

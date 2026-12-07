@@ -28,6 +28,7 @@ data class ChatDetailUiState(
     val likedMessageIds: Set<Long> = emptySet(),
     val draftAttachments: List<ChatAttachmentUiModel> = emptyList(),
     val failedAttachmentDeletionIds: Set<Long> = emptySet(),
+    val attachmentOpenQueue: List<AttachmentOpenRequest> = emptyList(),
     val location: ChatLocationUiState? = null,
 ) {
     /** 답변을 기다리는 중이거나, 대화를 불러오지 못했거나, 오프라인이면 추가 질문을 막는다. */
@@ -37,7 +38,21 @@ data class ChatDetailUiState(
     /** 업로드 중이거나 보낼 수 없는 첨부(형식·용량·손상)가 있으면 전송을 막는다. 업로드 실패한 첨부는 빼고 보낼 수 있다. */
     val canSendDraftAttachments: Boolean
         get() = draftAttachments.none { it.status is ChatAttachmentStatus.Uploading || it.status.isRejected }
+
+    internal fun enqueueAttachmentOpen(request: AttachmentOpenRequest): ChatDetailUiState =
+        if (attachmentOpenQueue.any { it.attachmentId == request.attachmentId }) this
+        else copy(attachmentOpenQueue = attachmentOpenQueue + request)
+
+    internal fun acknowledgeAttachmentOpen(requestId: Long): ChatDetailUiState =
+        copy(attachmentOpenQueue = attachmentOpenQueue.filterNot { it.requestId == requestId })
 }
+
+data class AttachmentOpenRequest(
+    val requestId: Long,
+    val attachmentId: Long,
+    val fileName: String,
+    val mimeType: String,
+)
 
 /** 답변을 받지 못한 이유다. 안내 문구만 달라지고 다시 시도 동작은 같다. */
 enum class ChatAnswerFailureReason {

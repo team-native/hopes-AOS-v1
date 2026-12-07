@@ -30,10 +30,12 @@ fun SettingsRoute(
     onNavigateToAppInfo: () -> Unit,
     onNavigateToAccountDeletion: () -> Unit,
     onLogout: () -> Unit,
+    onChatsDeleted: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isLogoutDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var isDeleteAllChatsDialogVisible by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(viewModel) {
@@ -45,19 +47,43 @@ fun SettingsRoute(
                     isLogoutDialogVisible = false
                     onLogout()
                 }
+
             }
         }
     }
 
+    LaunchedEffect(uiState.confirmedThemeIsDark) {
+        uiState.confirmedThemeIsDark?.let { isDark ->
+            onDarkModeChange(isDark)
+            viewModel.consumeConfirmedTheme()
+        }
+    }
+
+    LaunchedEffect(uiState.allChatsDeletionVersion) {
+        val version = uiState.allChatsDeletionVersion
+        if (version > 0L) {
+            isDeleteAllChatsDialogVisible = false
+            onChatsDeleted()
+            viewModel.acknowledgeAllChatsDeletion(version)
+        }
+    }
+
+    LaunchedEffect(uiState.isDeleteAllChatsFailed) {
+        if (uiState.isDeleteAllChatsFailed) isDeleteAllChatsDialogVisible = false
+    }
+
     SettingsScreen(
         isDarkModeEnabled = isDarkModeEnabled,
+        isThemeUpdating = uiState.isUpdatingTheme,
+        hasSettingsError = uiState.isThemeUpdateFailed || uiState.isDeleteAllChatsFailed,
+        isDeletingAllChats = uiState.isDeletingAllChats,
         isDeleteAccountEnabled = true,
         appVersion = BuildConfig.VERSION_NAME,
         onBackClick = onBackClick,
         onEvent = { event ->
             when (event) {
                 is SettingsScreenEvent.DarkModeChanged -> {
-                    onDarkModeChange(event.isEnabled)
+                    viewModel.updateTheme(event.isEnabled)
                 }
 
                 SettingsScreenEvent.AppInfoClicked -> {
@@ -82,6 +108,18 @@ fun SettingsRoute(
                 SettingsScreenEvent.DeleteAccountClicked -> {
                     onNavigateToAccountDeletion()
                 }
+
+                SettingsScreenEvent.DeleteAllChatsClicked -> {
+                    isDeleteAllChatsDialogVisible = true
+                }
+
+                SettingsScreenEvent.DeleteAllChatsDismissed -> {
+                    if (!uiState.isDeletingAllChats) isDeleteAllChatsDialogVisible = false
+                }
+
+                SettingsScreenEvent.DeleteAllChatsConfirmed -> {
+                    if (!uiState.isDeletingAllChats) viewModel.deleteAllChats()
+                }
             }
         },
     )
@@ -98,6 +136,19 @@ fun SettingsRoute(
                 viewModel.logout()
             },
             isConfirmDestructive = true,
+        )
+    }
+
+    if (isDeleteAllChatsDialogVisible) {
+        HopesAlertDialog(
+            title = stringResource(R.string.settings_delete_all_chats_confirm_title),
+            message = stringResource(R.string.settings_delete_all_chats_confirm_message),
+            dismissText = stringResource(R.string.cancel),
+            confirmText = stringResource(R.string.settings_delete_all_chats_confirm_action),
+            onDismiss = { if (!uiState.isDeletingAllChats) isDeleteAllChatsDialogVisible = false },
+            onConfirm = { viewModel.deleteAllChats() },
+            isConfirmDestructive = true,
+            isDismissibleByOutside = !uiState.isDeletingAllChats,
         )
     }
 }

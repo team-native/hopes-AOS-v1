@@ -40,6 +40,12 @@ sealed interface ChatDetailScreenEvent {
         val uri: String,
     ) : ChatDetailScreenEvent
 
+    data class AttachmentOpenClicked(
+        val attachmentId: Long,
+        val fileName: String,
+        val mimeType: String,
+    ) : ChatDetailScreenEvent
+
     data object AttachmentDeletionRetryClicked : ChatDetailScreenEvent
 
     data object LocationAllowClicked : ChatDetailScreenEvent

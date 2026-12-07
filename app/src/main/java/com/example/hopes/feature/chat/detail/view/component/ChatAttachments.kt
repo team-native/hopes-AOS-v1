@@ -247,6 +247,7 @@ fun ChatDraftAttachments(
 @Composable
 fun ChatMessageAttachments(
     attachments: List<ChatAttachmentUiModel>,
+    onOpenAttachment: (ChatAttachmentUiModel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -256,8 +257,20 @@ fun ChatMessageAttachments(
     ) {
         attachments.forEach { attachment ->
             when (attachment.kind) {
-                ChatAttachmentKind.Image -> ChatImageTile(size = MESSAGE_IMAGE_SIZE)
-                ChatAttachmentKind.Pdf -> ChatPdfChip(attachment = attachment, showsDetail = false, onRemove = null)
+                ChatAttachmentKind.Image ->
+                    ChatImageTile(
+                        size = MESSAGE_IMAGE_SIZE,
+                        contentDescription = stringResource(R.string.chat_attach_open_file, attachment.name),
+                        onClick = { onOpenAttachment(attachment) },
+                    )
+
+                ChatAttachmentKind.Pdf ->
+                    ChatPdfChip(
+                        attachment = attachment,
+                        showsDetail = false,
+                        onRemove = null,
+                        onClick = { onOpenAttachment(attachment) },
+                    )
             }
         }
     }
@@ -334,7 +347,11 @@ private fun ChatAttachmentSheetRow(
 }
 
 @Composable
-private fun ChatImageTile(size: Dp) {
+private fun ChatImageTile(
+    size: Dp,
+    contentDescription: String = stringResource(R.string.chat_attach_image),
+    onClick: (() -> Unit)? = null,
+) {
     val tileShape = RoundedCornerShape(AppRadius.Field)
 
     Box(
@@ -343,12 +360,13 @@ private fun ChatImageTile(size: Dp) {
                 .size(size)
                 .figmaSubtleShadow(tileShape)
                 .background(MaterialTheme.colorScheme.surface, tileShape)
-                .border(AppBorderWidth.Default, MaterialTheme.colorScheme.outline, tileShape),
+                .border(AppBorderWidth.Default, MaterialTheme.colorScheme.outline, tileShape)
+                .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.Outlined.Image,
-            contentDescription = stringResource(R.string.chat_attach_image),
+            contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(AppIconSize.Medium),
         )
@@ -419,6 +437,7 @@ private fun ChatPdfChip(
     attachment: ChatAttachmentUiModel,
     showsDetail: Boolean,
     onRemove: (() -> Unit)?,
+    onClick: (() -> Unit)? = null,
 ) {
     val chipShape = RoundedCornerShape(AppRadius.Field)
     val status = attachment.status
@@ -430,6 +449,7 @@ private fun ChatPdfChip(
                 .figmaSubtleShadow(chipShape)
                 .background(MaterialTheme.colorScheme.surface, chipShape)
                 .border(AppBorderWidth.Default, MaterialTheme.colorScheme.outline, chipShape)
+                .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
                 .padding(start = AppSpacing.Item, end = if (onRemove != null) AppSpacing.XSmall else AppSpacing.Item)
                 .height(if (showsDetail) DRAFT_IMAGE_SIZE else MESSAGE_PDF_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,

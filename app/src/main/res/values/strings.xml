@@ -243,6 +243,12 @@
     <string name="settings_app_version">v%1$s</string>
     <string name="logout_confirm_title">로그아웃할까요?</string>
     <string name="logout_confirm_message">다시 로그인하면 대화 기록을 그대로 볼 수 있어요.</string>
+    <string name="settings_change_failed">설정을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="settings_delete_all_chats">전체 대화 기록 삭제</string>
+    <string name="settings_delete_all_chats_pending">대화 기록을 삭제하는 중이에요.</string>
+    <string name="settings_delete_all_chats_confirm_title">모든 대화 기록을 삭제할까요?</string>
+    <string name="settings_delete_all_chats_confirm_message">삭제한 대화는 복구할 수 없어요. 계속할까요?</string>
+    <string name="settings_delete_all_chats_confirm_action">전체 삭제</string>
     <string name="session_expired_title">다시 로그인해 주세요</string>
     <string name="session_expired_message">보안을 위해 로그인이 만료됐어요.</string>
     <string name="session_expired_login">로그인</string>
@@ -321,6 +327,12 @@
     <string name="chat_attach_count">첨부 %1$d개</string>
     <string name="chat_attach_remove">%1$s 첨부 빼기</string>
     <string name="chat_attach_image">이미지</string>
+    <string name="chat_attach_open_file">%1$s 열기</string>
+    <string name="chat_attach_open_chooser">다음 앱으로 열기</string>
+    <string name="chat_attachment_default_name">첨부 파일</string>
+    <string name="chat_attach_open_unsupported">지원하지 않는 첨부 파일 형식이에요.</string>
+    <string name="chat_attach_open_failed">첨부 파일을 열 앱이 없거나 파일을 준비하지 못했어요.</string>
+    <string name="chat_attach_download_failed">첨부 파일을 불러오지 못했어요. 다시 시도해 주세요.</string>
     <string name="chat_attach_pdf_pages">PDF · %1$d쪽</string>
     <string name="chat_attach_pdf_label">PDF</string>
     <string name="chat_attach_analyzing">자료를 분석하고 있어요…</string>

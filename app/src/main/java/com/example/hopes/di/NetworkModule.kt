@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.hopes.core.network.AuthorizationInterceptor
 import com.example.hopes.data.api.AuthApiService
 import com.example.hopes.data.api.AttachmentApiService
+import com.example.hopes.data.api.ChatAnswerApiService
 import com.example.hopes.data.api.ChatApiService
 import com.example.hopes.data.api.SettingsApiService
 import com.example.hopes.data.api.CommunityApiService
@@ -89,6 +90,30 @@ object NetworkModule {
         @Named("authenticated") authenticatedClient: OkHttpClient,
     ): Retrofit = createRetrofit(json, authenticatedClient)
 
+    /**
+     * 채팅 답변 생성 요청 전용 인증 HTTP 클라이언트를 제공한다.
+     * 인증 클라이언트의 인터셉터를 공유하고 읽기 timeout만 답변 대기 시간으로 늘린다.
+     */
+    @Provides
+    @Singleton
+    @Named("chatAnswer")
+    fun provideChatAnswerClient(
+        @Named("authenticated") authenticatedClient: OkHttpClient,
+    ): OkHttpClient =
+        authenticatedClient
+            .newBuilder()
+            .readTimeout(BuildConfig.CHAT_ANSWER_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+            .build()
+
+    /** 채팅 답변 생성 요청 전용 Retrofit 인스턴스를 제공한다. */
+    @Provides
+    @Singleton
+    @Named("chatAnswer")
+    fun provideChatAnswerRetrofit(
+        json: Json,
+        @Named("chatAnswer") chatAnswerClient: OkHttpClient,
+    ): Retrofit = createRetrofit(json, chatAnswerClient)
+
     @Provides
     fun provideAuthApi(
         @Named("public") retrofit: Retrofit,
@@ -98,6 +123,11 @@ object NetworkModule {
     fun provideChatApi(
         @Named("authenticated") retrofit: Retrofit,
     ): ChatApiService = retrofit.create(ChatApiService::class.java)
+
+    @Provides
+    fun provideChatAnswerApi(
+        @Named("chatAnswer") retrofit: Retrofit,
+    ): ChatAnswerApiService = retrofit.create(ChatAnswerApiService::class.java)
 
     @Provides
     fun provideAttachmentApi(
@@ -123,8 +153,8 @@ object NetworkModule {
         OkHttpClient
             .Builder()
             .connectTimeout(BuildConfig.CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
-            .readTimeout(BuildConfig.CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
-            .writeTimeout(BuildConfig.CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+            .readTimeout(BuildConfig.READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+            .writeTimeout(BuildConfig.WRITE_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
             .addInterceptor(loggingInterceptor)
 
     private fun createRetrofit(

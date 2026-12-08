@@ -69,6 +69,10 @@ android {
             buildConfigField("String", "BASE_URL", "\"https://hopes-v1.https.gsmsv.site/\"")
             buildConfigField("boolean", "ENABLE_LOG", "true")
             buildConfigField("int", "CONNECT_TIMEOUT_SECONDS", "20")
+            buildConfigField("int", "READ_TIMEOUT_SECONDS", "20")
+            buildConfigField("int", "WRITE_TIMEOUT_SECONDS", "20")
+            // 잠정값이다. 채팅 답변 생성 소요 시간은 백엔드 수치로 확정해야 하며, 확인 전까지 90초로 둔다.
+            buildConfigField("int", "CHAT_ANSWER_READ_TIMEOUT_SECONDS", "90")
         }
         release {
             isMinifyEnabled = true
@@ -79,6 +83,10 @@ android {
             buildConfigField("String", "BASE_URL", "\"https://hopes-v1.https.gsmsv.site/\"")
             buildConfigField("boolean", "ENABLE_LOG", "false")
             buildConfigField("int", "CONNECT_TIMEOUT_SECONDS", "20")
+            buildConfigField("int", "READ_TIMEOUT_SECONDS", "20")
+            buildConfigField("int", "WRITE_TIMEOUT_SECONDS", "20")
+            // 잠정값이다. 채팅 답변 생성 소요 시간은 백엔드 수치로 확정해야 하며, 확인 전까지 90초로 둔다.
+            buildConfigField("int", "CHAT_ANSWER_READ_TIMEOUT_SECONDS", "90")
             if (hasReleaseSigningConfig) {
                 signingConfig = signingConfigs.getByName("release")
             } else {

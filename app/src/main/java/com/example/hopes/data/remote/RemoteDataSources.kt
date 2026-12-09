@@ -3,6 +3,7 @@ package com.example.hopes.data.remote
 import com.example.hopes.core.network.ApiExecutor
 import com.example.hopes.core.network.NetworkResult
 import com.example.hopes.data.api.AuthApiService
+import com.example.hopes.data.api.ChatAnswerApiService
 import com.example.hopes.data.api.ChatApiService
 import com.example.hopes.data.api.ChatResponseDto
 import com.example.hopes.data.api.CreateChatRequestDto
@@ -103,12 +104,13 @@ interface ChatRemoteDataSource {
     suspend fun deleteChat(id: Long): NetworkResult<Unit>
 }
 
-/** ChatApiService 호출을 ApiExecutor를 통해 실행한다. */
+/** ChatApiService 호출은 ApiExecutor로 실행하고, 답변 생성만 ChatAnswerApiService를 쓴다. */
 class ChatRemoteDataSourceImpl
     @Inject
     constructor(
         private val apiExecutor: ApiExecutor,
         private val chatApiService: ChatApiService,
+        private val chatAnswerApiService: ChatAnswerApiService,
     ) : ChatRemoteDataSource {
         override suspend fun getMain(
             keyword: String?,
@@ -138,7 +140,7 @@ class ChatRemoteDataSourceImpl
             body: SendMessageRequestDto,
         ): NetworkResult<ChatResponseDto> =
             apiExecutor.execute {
-                chatApiService.sendMessage(id, "APP", body)
+                chatAnswerApiService.sendMessage(id, "APP", body)
             }
 
         override suspend fun deleteChat(id: Long): NetworkResult<Unit> =

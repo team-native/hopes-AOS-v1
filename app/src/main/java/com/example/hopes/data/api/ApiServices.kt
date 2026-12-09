@@ -70,17 +70,20 @@ interface ChatApiService {
         @Body body: CreateChatRequestDto,
     ): Response<ChatResponseDto>
 
+    @DELETE("api/chats/{id}")
+    suspend fun deleteChat(
+        @Path("id") id: Long,
+    ): Response<Unit>
+}
+
+/** 답변 생성이 길어질 수 있어 읽기 timeout을 늘린 채팅 답변 전용 클라이언트로만 호출하는 API다. */
+interface ChatAnswerApiService {
     @POST("api/chats/{id}/messages")
     suspend fun sendMessage(
         @Path("id") id: Long,
         @Header("X-Hopes-Client") client: String,
         @Body body: SendMessageRequestDto,
     ): Response<ChatResponseDto>
-
-    @DELETE("api/chats/{id}")
-    suspend fun deleteChat(
-        @Path("id") id: Long,
-    ): Response<Unit>
 }
 
 interface AttachmentApiService {

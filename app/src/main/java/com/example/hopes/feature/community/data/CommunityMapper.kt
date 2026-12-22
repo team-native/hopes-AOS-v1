@@ -9,6 +9,7 @@ import com.example.hopes.feature.community.model.CommunityMyComment
 import com.example.hopes.feature.community.model.CommunityPost
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 
 internal fun CommunityPostPreviewDto.toCommunityPost(cohort: Int?): CommunityPost =
     CommunityPost(
@@ -65,6 +66,9 @@ internal fun CommunityMyCommentDto.toCommunityMyComment(myCohort: Int): Communit
         postTitle = postTitle.orEmpty(),
     )
 
+internal fun String.toCommunityLocalDateTime(zone: ZoneId): LocalDateTime? =
+    runCatching { OffsetDateTime.parse(this).atZoneSameInstant(zone).toLocalDateTime() }
+        .getOrElse { runCatching { LocalDateTime.parse(this) }.getOrNull() }
+
 private fun String.toLocalDateTimeOrNow(): LocalDateTime =
-    runCatching { OffsetDateTime.parse(this).toLocalDateTime() }
-        .getOrElse { runCatching { LocalDateTime.parse(this) }.getOrDefault(LocalDateTime.now()) }
+    toCommunityLocalDateTime(ZoneId.systemDefault()) ?: LocalDateTime.now()
